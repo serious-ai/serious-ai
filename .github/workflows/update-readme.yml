@@ -1,0 +1,29 @@
+# Keeps the profile's repo list in step with the account's public repos (Chris, November 23, 2026:
+# "we should always be updating this as we add new repos").
+name: update-readme
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild the repo list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh repo list serious-ai --visibility public --no-archived --limit 200 \
+            --json name,description,url,stargazerCount,pushedAt | python3 scripts/update_readme.py
+      - name: Commit if it changed
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update the repo list"
+          git push
